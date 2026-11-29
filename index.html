@@ -179,6 +179,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 
 .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .detail-head h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.aviso { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
 .recado-full { background: var(--bg); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .viewer { position: fixed; inset: 0; background: rgba(5, 10, 9, 0.92); z-index: 50; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
 .viewer-bar { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
@@ -394,6 +395,8 @@ const firebaseConfig = {
 
 // The team. Change names here; the colours follow the order.
 const EQUIPE = ["Gabriel", "Eduardo", "Lucas"];
+// The person in charge: can edit and delete every custody. Everyone else only their own.
+const RESPONSAVEL = "gabrielvzavatto10@gmail.com";
 const CORES = ["#0f5c58", "#c0601a", "#5b4bb7"];
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK = 700000; // base64 chars per Firestore document (limit is ~1 MB)
@@ -445,9 +448,13 @@ function copiar(txt, okMsg) {
   try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (e) { fallback(); }
 }
 function erroGravar(e) {
-  if (e && e.code === "permission-denied") toast("Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
+  if (e && e.code === "permission-denied") toast("Sem permissão: só quem cadastrou e o responsável podem alterar.");
   else toast("Não consegui salvar. Verifique a internet e tente de novo.");
 }
+
+const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+const souResponsavel = () => !!usuario && mesmoEmail(usuario.email, RESPONSAVEL);
+const podeAlterar = (c) => !!usuario && (souResponsavel() || mesmoEmail(c.criadoPor, usuario.email));
 
 // Audiência status: "hoje", "amanha", "futura", "passada", "semdata"
 function situacao(c) {
@@ -815,7 +822,7 @@ $("form").addEventListener("submit", async (ev) => {
     toast(editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.");
   } catch (e) {
     $("btn-save").disabled = false; prog.hidden = true;
-    if (e && e.code === "permission-denied") err("Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
+    if (e && e.code === "permission-denied") err(editId ? "Só quem cadastrou esta custódia e o responsável podem alterá-la." : "Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
     else err("Não consegui salvar tudo. Verifique a internet e tente de novo.");
   }
 });
@@ -865,7 +872,12 @@ async function abrirDetalhe(id) {
       dlgDet.close(); toast("Custódia excluída.");
     } catch (e) { bDel.disabled = false; bDel.textContent = "Excluir"; erroGravar(e); }
   });
-  acts.append(bClose, bCopy, bEdit, bDel);
+  if (podeAlterar(c)) acts.append(bClose, bCopy, bEdit, bDel);
+  else {
+    acts.append(bClose, bCopy);
+    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e o responsável podem editar ou excluir esta custódia.");
+    box.appendChild(aviso);
+  }
   box.appendChild(acts);
   try { dlgDet.showModal(); } catch (e) { dlgDet.setAttribute("open", ""); }
 
