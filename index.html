@@ -302,6 +302,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
     <h2 id="form-title">Nova custódia</h2>
 
     <div class="field"><label for="f-autuado">Nome do autuado</label><input id="f-autuado" autocomplete="off"></div>
+    <div class="field"><label for="f-estado">Estado</label><select id="f-estado"><option value="">Escolha o estado</option><option value="AC">Acre (AC)</option><option value="AL">Alagoas (AL)</option><option value="AP">Amapá (AP)</option><option value="AM">Amazonas (AM)</option><option value="BA">Bahia (BA)</option><option value="CE">Ceará (CE)</option><option value="DF">Distrito Federal (DF)</option><option value="ES">Espírito Santo (ES)</option><option value="GO">Goiás (GO)</option><option value="MA">Maranhão (MA)</option><option value="MT">Mato Grosso (MT)</option><option value="MS">Mato Grosso do Sul (MS)</option><option value="MG">Minas Gerais (MG)</option><option value="PA">Pará (PA)</option><option value="PB">Paraíba (PB)</option><option value="PR">Paraná (PR)</option><option value="PE">Pernambuco (PE)</option><option value="PI">Piauí (PI)</option><option value="RJ">Rio de Janeiro (RJ)</option><option value="RN">Rio Grande do Norte (RN)</option><option value="RS">Rio Grande do Sul (RS)</option><option value="RO">Rondônia (RO)</option><option value="RR">Roraima (RR)</option><option value="SC">Santa Catarina (SC)</option><option value="SP">São Paulo (SP)</option><option value="SE">Sergipe (SE)</option><option value="TO">Tocantins (TO)</option></select></div>
     <div class="field"><label for="f-valor">Valor cobrado na custódia (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
     <div class="grid2">
       <div class="field"><label for="f-crime">Crime cometido</label><input id="f-crime" autocomplete="off" placeholder="Ex.: Tráfico (art. 33)"></div>
@@ -415,6 +416,8 @@ const fmtData = (iso) => { const [y, m, d] = iso.split("-"); return d + "/" + m 
 const mesDe = (c) => (c.dataFechamento || (c.criadoEm || "").slice(0, 10) || hoje()).slice(0, 7);
 const nomeMes = (ym) => { const [y, m] = ym.split("-").map(Number); return MESES[m - 1] + " de " + y; };
 const mesAnterior = (ym) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); };
+const UFS = {AC:"Acre",AL:"Alagoas",AP:"Amapá",AM:"Amazonas",BA:"Bahia",CE:"Ceará",DF:"Distrito Federal",ES:"Espírito Santo",GO:"Goiás",MA:"Maranhão",MT:"Mato Grosso",MS:"Mato Grosso do Sul",MG:"Minas Gerais",PA:"Pará",PB:"Paraíba",PR:"Paraná",PE:"Pernambuco",PI:"Piauí",RJ:"Rio de Janeiro",RN:"Rio Grande do Norte",RS:"Rio Grande do Sul",RO:"Rondônia",RR:"Roraima",SC:"Santa Catarina",SP:"São Paulo",SE:"Sergipe",TO:"Tocantins"};
+const nomeUF = (uf) => (UFS[uf] ? UFS[uf] + " (" + uf + ")" : "");
 const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dinheiro = (v) => BRL.format(Number(v) || 0);
 function lerValor(txt) {
@@ -469,6 +472,7 @@ function textoContratante(c) {
 }
 function resumoWhats(c) {
   const l = ["*AUDIÊNCIA DE CUSTÓDIA*", "", "*Autuado:* " + c.autuado];
+  if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
   if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
@@ -501,7 +505,7 @@ function renderLista() {
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
-    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone].join(" ").toLowerCase().includes(q)) return false;
+    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado]].join(" ").toLowerCase().includes(q)) return false;
     return true;
   }).sort(ordenar);
 
@@ -520,6 +524,7 @@ function renderLista() {
     card.appendChild(top);
     const kv = el("dl", "kv");
     const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
+    add("Estado", nomeUF(c.estado));
     add("Fórum", c.forum);
     add("Contratante", textoContratante(c));
     add("Telefone", c.telefone);
@@ -740,6 +745,8 @@ async function abrirForm(c) {
   editId = c ? c.id : null; novos = []; existentes = []; remover = new Set();
   $("form-title").textContent = c ? "Editar custódia" : "Nova custódia";
   $("f-autuado").value = c ? c.autuado || "" : "";
+  let ultimaUF = ""; try { ultimaUF = localStorage.getItem("custodias-uf") || ""; } catch (e) {}
+  $("f-estado").value = c ? c.estado || "" : (UFS[ultimaUF] ? ultimaUF : "");
   $("f-valor").value = c ? valorInput(c.valor) : "";
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
@@ -773,30 +780,30 @@ $("form").addEventListener("submit", async (ev) => {
   const antigo = editId ? custodias.find((x) => x.id === editId) : null;
   const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
   const agora = new Date().toISOString();
-  const restantes = existentes.filter((a) => !remover.has(a.id)).length;
   const body = {
-    autuado, valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
+    autuado, estado: $("f-estado").value, valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
     recado: $("f-recado").value.trim(), fechadoPor: fechou,
     // Counts in the ranking by the day it was registered (kept as-is when editing).
     dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
-    qtdArquivos: restantes,
     criadoEm: antigo && antigo.criadoEm ? antigo.criadoEm : agora, criadoPor: antigo && antigo.criadoPor ? antigo.criadoPor : (usuario ? usuario.email : ""),
     atualizadoEm: agora, atualizadoPor: usuario ? usuario.email : "",
   };
   $("btn-save").disabled = true;
   const prog = $("form-progress");
   try {
-    await setDoc(ref, body);
-    try { localStorage.setItem("custodias-quem", fechou); } catch (e) {}
+    if (!editId) body.qtdArquivos = 0;
+    await setDoc(ref, body, { merge: true });
+    try { localStorage.setItem("custodias-quem", fechou); if (body.estado) localStorage.setItem("custodias-uf", body.estado); } catch (e) {}
     for (const id of remover) { await apagarArquivo(ref.id, id); }
     let enviados = 0;
     for (const n of novos) {
       prog.hidden = false; prog.textContent = "Enviando arquivo " + (enviados + 1) + " de " + novos.length + "…";
       await enviarArquivo(ref.id, n.file); enviados++;
-      await updateDoc(ref, { qtdArquivos: restantes + enviados });
     }
+    const total = (await listarArquivos(ref.id)).length;
+    await updateDoc(ref, { qtdArquivos: total });
     dlgForm.close();
     toast(editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.");
   } catch (e) {
@@ -821,7 +828,7 @@ async function abrirDetalhe(id) {
 
   const kv = el("dl", "kv");
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
-  add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
+  add("Estado", nomeUF(c.estado)); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
   box.appendChild(kv);
@@ -858,6 +865,7 @@ async function abrirDetalhe(id) {
   try {
     const arqs = await listarArquivos(c.id);
     carregando.remove();
+    if ((c.qtdArquivos || 0) !== arqs.length) updateDoc(doc(fs, "custodias", c.id), { qtdArquivos: arqs.length }).catch(() => {});
     if (!arqs.length) files.replaceWith(el("div", "muted", "Nenhum arquivo enviado."));
     arqs.forEach((a) => files.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onClick: () => abrirArquivo(c.id, a) })));
   } catch (e) { carregando.textContent = "Não consegui carregar os arquivos."; }
@@ -914,12 +922,24 @@ $("btn-login").addEventListener("click", async () => {
 getRedirectResult(auth).catch(loginErro);
 $("btn-logout").addEventListener("click", () => signOut(auth));
 
+// Once per visit: fix cards that say "Sem arquivos" but do have files (older edits could reset the number).
+let contagensConferidas = false;
+async function conferirContagens() {
+  if (contagensConferidas) return; contagensConferidas = true;
+  for (const c of custodias.filter((x) => !x.qtdArquivos)) {
+    try {
+      const n = (await getDocs(collection(fs, "custodias", c.id, "arquivos"))).size;
+      if (n) await updateDoc(doc(fs, "custodias", c.id), { qtdArquivos: n });
+    } catch (e) { /* tenta na próxima visita */ }
+  }
+}
+
 function iniciar() {
   const status = $("status"); status.hidden = false; status.textContent = "Carregando custódias…";
   const timer = setTimeout(() => { status.textContent = "Os dados estão demorando para chegar. Verifique a internet."; }, 10000);
   unsub = onSnapshot(colCust, { includeMetadataChanges: true }, (s) => {
     custodias = s.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter((c) => c.autuado);
-    if (!s.metadata.fromCache) { clearTimeout(timer); status.hidden = true; }
+    if (!s.metadata.fromCache) { clearTimeout(timer); status.hidden = true; conferirContagens(); }
     render();
   }, (e) => {
     clearTimeout(timer); status.hidden = false;
