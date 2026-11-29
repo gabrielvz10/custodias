@@ -152,6 +152,7 @@ dialog::backdrop { background: rgba(8, 16, 15, 0.55); }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 480px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
 .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.pair { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
 .field > label, .field > .flabel { font-size: 0.85rem; font-weight: 600; }
 .hint { font-size: 0.78rem; color: var(--muted); }
 fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
@@ -264,7 +265,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
   <section id="view-custodias" style="display:flex;flex-direction:column;gap:14px">
     <div class="strip" id="strip"></div>
     <div class="toolbar">
-      <input id="search" type="search" placeholder="Buscar autuado, crime, fórum ou contratante">
+      <input id="search" type="search" placeholder="Buscar autuado, processo, crime, fórum ou contratante">
       <select id="filter">
         <option value="ativas">Próximas e sem data</option>
         <option value="hoje">Audiência hoje</option>
@@ -302,7 +303,10 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
     <h2 id="form-title">Nova custódia</h2>
 
     <div class="field"><label for="f-autuado">Nome do autuado</label><input id="f-autuado" autocomplete="off"></div>
-    <div class="field"><label for="f-estado">Estado</label><select id="f-estado"><option value="">Escolha o estado</option><option value="AC">Acre (AC)</option><option value="AL">Alagoas (AL)</option><option value="AP">Amapá (AP)</option><option value="AM">Amazonas (AM)</option><option value="BA">Bahia (BA)</option><option value="CE">Ceará (CE)</option><option value="DF">Distrito Federal (DF)</option><option value="ES">Espírito Santo (ES)</option><option value="GO">Goiás (GO)</option><option value="MA">Maranhão (MA)</option><option value="MT">Mato Grosso (MT)</option><option value="MS">Mato Grosso do Sul (MS)</option><option value="MG">Minas Gerais (MG)</option><option value="PA">Pará (PA)</option><option value="PB">Paraíba (PB)</option><option value="PR">Paraná (PR)</option><option value="PE">Pernambuco (PE)</option><option value="PI">Piauí (PI)</option><option value="RJ">Rio de Janeiro (RJ)</option><option value="RN">Rio Grande do Norte (RN)</option><option value="RS">Rio Grande do Sul (RS)</option><option value="RO">Rondônia (RO)</option><option value="RR">Roraima (RR)</option><option value="SC">Santa Catarina (SC)</option><option value="SP">São Paulo (SP)</option><option value="SE">Sergipe (SE)</option><option value="TO">Tocantins (TO)</option></select></div>
+    <div class="pair">
+      <div class="field"><label for="f-estado">Estado</label><select id="f-estado"><option value="">UF</option><option value="AC">AC</option><option value="AL">AL</option><option value="AP">AP</option><option value="AM">AM</option><option value="BA">BA</option><option value="CE">CE</option><option value="DF">DF</option><option value="ES">ES</option><option value="GO">GO</option><option value="MA">MA</option><option value="MT">MT</option><option value="MS">MS</option><option value="MG">MG</option><option value="PA">PA</option><option value="PB">PB</option><option value="PR">PR</option><option value="PE">PE</option><option value="PI">PI</option><option value="RJ">RJ</option><option value="RN">RN</option><option value="RS">RS</option><option value="RO">RO</option><option value="RR">RR</option><option value="SC">SC</option><option value="SP">SP</option><option value="SE">SE</option><option value="TO">TO</option></select></div>
+      <div class="field"><label for="f-processo">Nº do processo</label><input id="f-processo" autocomplete="off" inputmode="text" placeholder="0000000-00.0000.8.08.0000"></div>
+    </div>
     <div class="field"><label for="f-valor">Valor cobrado na custódia (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
     <div class="grid2">
       <div class="field"><label for="f-crime">Crime cometido</label><input id="f-crime" autocomplete="off" placeholder="Ex.: Tráfico (art. 33)"></div>
@@ -473,6 +477,7 @@ function textoContratante(c) {
 function resumoWhats(c) {
   const l = ["*AUDIÊNCIA DE CUSTÓDIA*", "", "*Autuado:* " + c.autuado];
   if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
+  if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
   if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
@@ -505,7 +510,7 @@ function renderLista() {
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
-    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado]].join(" ").toLowerCase().includes(q)) return false;
+    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
     return true;
   }).sort(ordenar);
 
@@ -524,6 +529,7 @@ function renderLista() {
     card.appendChild(top);
     const kv = el("dl", "kv");
     const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
+    add("Processo", c.numeroProcesso);
     add("Estado", nomeUF(c.estado));
     add("Fórum", c.forum);
     add("Contratante", textoContratante(c));
@@ -747,6 +753,7 @@ async function abrirForm(c) {
   $("f-autuado").value = c ? c.autuado || "" : "";
   let ultimaUF = ""; try { ultimaUF = localStorage.getItem("custodias-uf") || ""; } catch (e) {}
   $("f-estado").value = c ? c.estado || "" : (UFS[ultimaUF] ? ultimaUF : "");
+  $("f-processo").value = c ? c.numeroProcesso || "" : "";
   $("f-valor").value = c ? valorInput(c.valor) : "";
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
@@ -781,7 +788,7 @@ $("form").addEventListener("submit", async (ev) => {
   const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
   const agora = new Date().toISOString();
   const body = {
-    autuado, estado: $("f-estado").value, valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
+    autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
     recado: $("f-recado").value.trim(), fechadoPor: fechou,
@@ -828,7 +835,7 @@ async function abrirDetalhe(id) {
 
   const kv = el("dl", "kv");
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
-  add("Estado", nomeUF(c.estado)); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
+  add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
   box.appendChild(kv);
