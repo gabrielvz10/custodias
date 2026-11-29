@@ -103,6 +103,7 @@ textarea { resize: vertical; min-height: 84px; }
 .card:hover { border-color: var(--accent); }
 .card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .card-name { font-family: var(--f-display); font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
+.card-valor { font-size: 0.95rem; color: var(--accent); font-weight: 500; }
 .card-crime { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 0.9rem; }
 .kv dt { color: var(--muted); }
@@ -168,6 +169,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 .file .thumb { aspect-ratio: 1 / 1; width: 100%; display: grid; place-items: center; background: var(--bg); overflow: hidden; }
 .file .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .file .ext { font-family: var(--f-num); font-size: 0.95rem; color: var(--accent); background: var(--accent-soft); padding: 8px 10px; border-radius: 8px; }
+.file .ext.audio { font-family: var(--f-body); font-weight: 600; }
 .file .fname { font-size: 0.75rem; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--surface); }
 .file .x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 1rem; line-height: 1; background: var(--surface); }
 .file.clickable { cursor: pointer; }
@@ -181,6 +183,9 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 .viewer-bar { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .viewer-bar a, .viewer-bar button { background: #ffffff; color: #15201f; border: 0; border-radius: 8px; padding: 9px 14px; font: inherit; font-weight: 600; text-decoration: none; }
 .viewer-img { flex: 1; min-height: 0; display: grid; place-items: center; }
+.viewer-audio { background: #ffffff; color: #15201f; border-radius: 14px; padding: 18px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.viewer-audio audio { width: 100%; }
+.viewer-hint { font-weight: 400; font-size: 0.85rem; color: #5a6866; }
 .viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; }
 
 #fab { position: fixed; z-index: 15; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
@@ -297,6 +302,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
     <h2 id="form-title">Nova custódia</h2>
 
     <div class="field"><label for="f-autuado">Nome do autuado</label><input id="f-autuado" autocomplete="off"></div>
+    <div class="field"><label for="f-valor">Valor cobrado na custódia (R$)</label><input id="f-valor" inputmode="decimal" autocomplete="off" placeholder="Ex.: 3.000,00"></div>
     <div class="grid2">
       <div class="field"><label for="f-crime">Crime cometido</label><input id="f-crime" autocomplete="off" placeholder="Ex.: Tráfico (art. 33)"></div>
       <div class="field"><label for="f-forum">Fórum</label><input id="f-forum" autocomplete="off" placeholder="Ex.: Fórum de Vitória"></div>
@@ -335,12 +341,11 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
       <span class="flabel">Quem fechou a custódia</span>
       <div class="seg" id="seg-fechou"></div>
     </div>
-    <div class="field"><label for="f-fechamento">Data em que fechou</label><input id="f-fechamento" type="date"><span class="hint">É esta data que conta no ranking do mês.</span></div>
 
     <div class="field">
       <span class="flabel">Arquivos</span>
-      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos ou arquivos<br><span class="hint">Ou arraste para cá. Até 10 MB cada.</span></div>
-      <input type="file" id="f-files" multiple hidden accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.odt">
+      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios ou arquivos<br><span class="hint">Ou arraste para cá. Até 10 MB cada.</span></div>
+      <input type="file" id="f-files" multiple hidden accept="image/*,audio/*,.opus,.ogg,.oga,.m4a,.mp3,.aac,.wav,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.odt">
       <div class="files" id="form-files"></div>
     </div>
 
@@ -363,7 +368,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
     <a id="viewer-dl" href="#" download>Baixar</a>
     <button type="button" id="viewer-close">Fechar</button>
   </div>
-  <div class="viewer-img"><img id="viewer-img" alt=""></div>
+  <div class="viewer-img"><img id="viewer-img" alt=""><div id="viewer-audio" class="viewer-audio" hidden><span id="viewer-audio-name"></span><audio id="viewer-player" controls preload="auto"></audio><span id="viewer-audio-hint" class="viewer-hint" hidden>Este celular não toca esse formato aqui. Toque em Baixar para ouvir.</span></div></div>
 </div>
 
 <div class="toast" id="toast" hidden></div>
@@ -410,6 +415,15 @@ const fmtData = (iso) => { const [y, m, d] = iso.split("-"); return d + "/" + m 
 const mesDe = (c) => (c.dataFechamento || (c.criadoEm || "").slice(0, 10) || hoje()).slice(0, 7);
 const nomeMes = (ym) => { const [y, m] = ym.split("-").map(Number); return MESES[m - 1] + " de " + y; };
 const mesAnterior = (ym) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 2, 1); return d.getFullYear() + "-" + pad(d.getMonth() + 1); };
+const BRL = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const dinheiro = (v) => BRL.format(Number(v) || 0);
+function lerValor(txt) {
+  let t = String(txt || "").replace(/[R$\s]/g, "");
+  if (!t) return 0;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  const n = Number(t); return isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN;
+}
+const valorInput = (v) => (Number(v) > 0 ? (Math.round(v * 100) / 100).toFixed(2).replace(".", ",") : "");
 const corDe = (nome) => CORES[EQUIPE.indexOf(nome)] || "var(--muted)";
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 let toastT = null;
@@ -455,6 +469,7 @@ function textoContratante(c) {
 }
 function resumoWhats(c) {
   const l = ["*AUDIÊNCIA DE CUSTÓDIA*", "", "*Autuado:* " + c.autuado];
+  if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
   l.push("*Audiência:* " + textoAud(c));
@@ -498,7 +513,9 @@ function renderLista() {
     const card = el("button", "card"); card.type = "button";
     const top = el("div", "card-top");
     const t = el("div"); t.style.minWidth = "0";
-    t.append(el("div", "card-name", c.autuado), el("div", "card-crime", c.crime || "Crime não informado"));
+    t.append(el("div", "card-name", c.autuado));
+    if (Number(c.valor) > 0) t.appendChild(el("div", "card-valor num", dinheiro(c.valor)));
+    t.appendChild(el("div", "card-crime", c.crime || "Crime não informado"));
     top.append(t, pillAud(c));
     card.appendChild(top);
     const kv = el("dl", "kv");
@@ -634,7 +651,7 @@ async function prepararArquivo(file) {
       return { blob: grande, nome, tipo: "image/jpeg", thumb: await lerDataURL(mini) };
     } catch (e) { /* formato que o navegador não abre (ex.: HEIC no computador): guarda como veio */ }
   }
-  return { blob: file, nome: file.name, tipo: file.type || "application/octet-stream", thumb: "" };
+  return { blob: file, nome: file.name, tipo: tipoDe(file), thumb: "" };
 }
 async function enviarArquivo(custId, file) {
   const p = await prepararArquivo(file);
@@ -662,12 +679,19 @@ async function baixarArquivo(custId, arq) {
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   return new Blob([u8], { type: arq.tipo || "application/octet-stream" });
 }
+const AUDIO_EXT = { opus: "audio/ogg", ogg: "audio/ogg", oga: "audio/ogg", m4a: "audio/mp4", mp3: "audio/mpeg", aac: "audio/aac", wav: "audio/wav" };
+function tipoDe(file) {
+  const ext = (file.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+  if (AUDIO_EXT[ext] && !(file.type || "").startsWith("audio/")) return AUDIO_EXT[ext];
+  return file.type || "application/octet-stream";
+}
+const ehAudio = (a) => (a.tipo || "").startsWith("audio/") || /\.(opus|ogg|oga|m4a|mp3|aac|wav)$/i.test(a.nome || "");
 const extDe = (nome) => ((nome.match(/\.([a-z0-9]{1,5})$/i) || [, "arq"])[1]).toUpperCase();
-function tileArquivo({ nome, thumb, onClick, onRemove }) {
+function tileArquivo({ nome, thumb, onClick, onRemove, audio }) {
   const f = el("div", "file" + (onClick ? " clickable" : ""));
   const th = el("div", "thumb");
   if (thumb) { const img = el("img"); img.src = thumb; img.alt = ""; th.appendChild(img); }
-  else th.appendChild(el("span", "ext", extDe(nome)));
+  else th.appendChild(el("span", "ext" + (audio ? " audio" : ""), audio ? "▶ Áudio" : extDe(nome)));
   f.append(th, el("div", "fname", nome));
   f.title = nome;
   if (onClick) f.addEventListener("click", onClick);
@@ -693,8 +717,8 @@ $("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("c
 
 function renderArquivosForm() {
   const box = $("form-files"); box.replaceChildren();
-  existentes.filter((a) => !remover.has(a.id)).forEach((a) => box.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, onRemove: () => { remover.add(a.id); renderArquivosForm(); } })));
-  novos.forEach((n, i) => box.appendChild(tileArquivo({ nome: n.file.name, thumb: n.preview, onRemove: () => { novos.splice(i, 1); renderArquivosForm(); } })));
+  existentes.filter((a) => !remover.has(a.id)).forEach((a) => box.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onRemove: () => { remover.add(a.id); renderArquivosForm(); } })));
+  novos.forEach((n, i) => box.appendChild(tileArquivo({ nome: n.file.name, thumb: n.preview, audio: ehAudio({ nome: n.file.name, tipo: n.file.type }), onRemove: () => { novos.splice(i, 1); renderArquivosForm(); } })));
 }
 async function adicionarArquivos(lista) {
   for (const file of lista) {
@@ -716,6 +740,7 @@ async function abrirForm(c) {
   editId = c ? c.id : null; novos = []; existentes = []; remover = new Set();
   $("form-title").textContent = c ? "Editar custódia" : "Nova custódia";
   $("f-autuado").value = c ? c.autuado || "" : "";
+  $("f-valor").value = c ? valorInput(c.valor) : "";
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
   setMarcada(c ? !!c.audienciaMarcada : false);
@@ -727,7 +752,6 @@ async function abrirForm(c) {
   $("f-recado").value = c ? c.recado || "" : "";
   let ultimo = ""; try { ultimo = localStorage.getItem("custodias-quem") || ""; } catch (e) {}
   setFechou(c ? c.fechadoPor || "" : (EQUIPE.includes(ultimo) ? ultimo : ""));
-  $("f-fechamento").value = c ? c.dataFechamento || hoje() : hoje();
   $("form-err").hidden = true; $("form-progress").hidden = true; $("btn-save").disabled = false;
   renderArquivosForm();
   try { dlgForm.showModal(); } catch (e) { dlgForm.setAttribute("open", ""); }
@@ -742,18 +766,21 @@ $("form").addEventListener("submit", async (ev) => {
   $("form-err").hidden = true;
   const autuado = $("f-autuado").value.trim();
   if (!autuado) return err("Informe o nome do autuado.");
+  const valor = lerValor($("f-valor").value);
+  if (isNaN(valor)) return err("O valor não ficou certo. Escreva assim: 3.000,00");
   if (marcada && !$("f-data").value) return err("Informe o dia da audiência, ou marque \"Ainda não marcada\".");
   if (!fechou) return err("Escolha quem fechou a custódia.");
-  if (!$("f-fechamento").value) return err("Informe a data em que a custódia foi fechada.");
   const antigo = editId ? custodias.find((x) => x.id === editId) : null;
   const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
   const agora = new Date().toISOString();
   const restantes = existentes.filter((a) => !remover.has(a.id)).length;
   const body = {
-    autuado, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
+    autuado, valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
-    recado: $("f-recado").value.trim(), fechadoPor: fechou, dataFechamento: $("f-fechamento").value,
+    recado: $("f-recado").value.trim(), fechadoPor: fechou,
+    // Counts in the ranking by the day it was registered (kept as-is when editing).
+    dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
     qtdArquivos: restantes,
     criadoEm: antigo && antigo.criadoEm ? antigo.criadoEm : agora, criadoPor: antigo && antigo.criadoPor ? antigo.criadoPor : (usuario ? usuario.email : ""),
     atualizadoEm: agora, atualizadoPor: usuario ? usuario.email : "",
@@ -794,7 +821,7 @@ async function abrirDetalhe(id) {
 
   const kv = el("dl", "kv");
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
-  add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
+  add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
   box.appendChild(kv);
@@ -832,7 +859,7 @@ async function abrirDetalhe(id) {
     const arqs = await listarArquivos(c.id);
     carregando.remove();
     if (!arqs.length) files.replaceWith(el("div", "muted", "Nenhum arquivo enviado."));
-    arqs.forEach((a) => files.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, onClick: () => abrirArquivo(c.id, a) })));
+    arqs.forEach((a) => files.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onClick: () => abrirArquivo(c.id, a) })));
   } catch (e) { carregando.textContent = "Não consegui carregar os arquivos."; }
 }
 
@@ -843,16 +870,24 @@ async function abrirArquivo(custId, a) {
     const blob = await baixarArquivo(custId, a);
     if (viewerUrl) URL.revokeObjectURL(viewerUrl);
     viewerUrl = URL.createObjectURL(blob);
+    $("viewer-dl").href = viewerUrl; $("viewer-dl").download = a.nome;
     if ((a.tipo || "").startsWith("image/")) {
-      $("viewer-img").src = viewerUrl; $("viewer-dl").href = viewerUrl; $("viewer-dl").download = a.nome; $("viewer").hidden = false;
-      $("toast").hidden = true;
+      $("viewer-audio").hidden = true; $("viewer-img").hidden = false;
+      $("viewer-img").src = viewerUrl; $("viewer").hidden = false; $("toast").hidden = true;
+    } else if (ehAudio(a)) {
+      $("viewer-img").hidden = true; $("viewer-audio").hidden = false;
+      $("viewer-audio-name").textContent = a.nome;
+      const pl = $("viewer-player"); $("viewer-audio-hint").hidden = true;
+      pl.onerror = () => { $("viewer-audio-hint").hidden = false; };
+      pl.src = viewerUrl; $("viewer").hidden = false; $("toast").hidden = true;
+      pl.play().catch(() => {});
     } else {
       const link = document.createElement("a"); link.href = viewerUrl; link.download = a.nome; link.target = "_blank"; link.rel = "noopener";
       document.body.appendChild(link); link.click(); link.remove();
     }
   } catch (e) { toast("Não consegui abrir o arquivo."); }
 }
-$("viewer-close").addEventListener("click", () => { $("viewer").hidden = true; });
+$("viewer-close").addEventListener("click", () => { $("viewer").hidden = true; try { $("viewer-player").pause(); } catch (e) {} });
 
 // ---------- menu ----------
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu")) $("menu").open = false; });
