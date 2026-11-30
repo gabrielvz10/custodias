@@ -392,8 +392,8 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 
     <div class="field">
       <span class="flabel">Arquivos</span>
-      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios ou arquivos<br><span class="hint">Ou arraste para cá. Até 10 MB cada.</span></div>
-      <input type="file" id="f-files" multiple hidden accept="image/*,audio/*,.opus,.ogg,.oga,.m4a,.mp3,.aac,.wav,application/pdf,.doc,.docx,.xls,.xlsx,.txt,.odt">
+      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios, vídeos ou arquivos<br><span class="hint">Ou arraste para cá. Até 10 MB cada.</span></div>
+      <input type="file" id="f-files" multiple hidden>
       <div class="files" id="form-files"></div>
     </div>
 
@@ -861,7 +861,7 @@ function renderArquivosForm() {
 }
 async function adicionarArquivos(lista) {
   for (const file of lista) {
-    if (file.size > MAX_BYTES) { toast(file.name + " passa de 10 MB e não foi adicionado."); continue; }
+    if (file.size > MAX_BYTES) { toast(file.name + " tem " + (file.size / 1048576).toFixed(1).replace(".", ",") + " MB. O limite é 10 MB, então não foi adicionado."); continue; }
     const item = { file, preview: "" };
     if (file.type.startsWith("image/")) { try { item.preview = URL.createObjectURL(file); } catch (e) {} }
     novos.push(item);
@@ -950,8 +950,8 @@ $("form").addEventListener("submit", async (ev) => {
     toast(editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.");
   } catch (e) {
     $("btn-save").disabled = false; prog.hidden = true;
-    if (e && e.code === "permission-denied") err(editId ? "Só quem cadastrou esta custódia e os responsáveis podem alterá-la." : "Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
-    else err("Não consegui salvar tudo. Verifique a internet e tente de novo.");
+    if (e && e.code === "permission-denied") err((prog.hidden ? "" : "A custódia foi salva, mas o arquivo não. ") + "O Firebase recusou: só quem cadastrou esta custódia e os responsáveis podem alterá-la ou anexar arquivos. (Se você é responsável, as regras do Firebase precisam ser atualizadas.)");
+    else err("Não consegui salvar tudo. Verifique a internet e tente de novo. (Erro: " + ((e && (e.code || e.message)) || "desconhecido") + ")");
   }
 });
 
