@@ -289,6 +289,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <option value="hoje">Audiência hoje</option>
         <option value="semdata">Ainda não marcadas</option>
         <option value="passadas">Já realizadas</option>
+        <option value="naorealizadas">Ainda não realizadas</option>
         <option value="pendente">Pagamento pendente</option>
         <option value="pago">Pagamento realizado</option>
         <option value="alvara">Recebeu alvará</option>
@@ -382,6 +383,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
       <option value="Sogro(a)"></option><option value="Amigo(a)"></option><option value="O próprio autuado"></option>
     </datalist>
 
+    <div class="field"><label for="f-obs">Observação</label><textarea id="f-obs" placeholder="Escreva aqui qualquer observação"></textarea></div>
     <div class="field"><label for="f-recado">Recado do familiar</label><textarea id="f-recado" placeholder="O que a família pediu para passar ao advogado"></textarea></div>
     <div class="field"><label for="f-link">Link da audiência</label><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole aqui o link da sala (Zoom, Teams…)"><span class="hint">Opcional.</span></div>
 
@@ -558,6 +560,7 @@ function resumoWhats(c) {
   if (c.resultado) l.push("*Resultado:* " + textoResultado(c));
   if (textoContratante(c)) l.push("*Contratante:* " + textoContratante(c));
   if (c.telefone) l.push("*Telefone:* " + c.telefone);
+  if (c.observacao) l.push("", "*Observação:*", c.observacao);
   if (c.recado) l.push("", "*Recado do familiar:*", c.recado);
   if (c.linkAudiencia) l.push("", "*Link da audiência:* " + c.linkAudiencia);
   if (c.fechadoPor) l.push("", "Fechado por " + c.fechadoPor);
@@ -585,10 +588,12 @@ function renderLista() {
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
+    // Not happened yet: date today or later (or no date) and no result filled in.
+    if (f === "naorealizadas" && (s === "passada" || c.resultado)) return false;
     if (f === "pendente" && !pendente(c)) return false;
     if (f === "pago" && !pagou(c)) return false;
     if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
-    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
+    if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.observacao, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
     return true;
   }).sort(ordenar);
 
@@ -893,6 +898,7 @@ async function abrirForm(c) {
   $("f-contratante").value = c ? c.contratanteNome || "" : "";
   $("f-parentesco").value = c ? c.parentesco || "" : "";
   $("f-telefone").value = c ? c.telefone || "" : "";
+  $("f-obs").value = c ? c.observacao || "" : "";
   $("f-recado").value = c ? c.recado || "" : "";
   $("f-link").value = c ? c.linkAudiencia || "" : "";
   let ultimo = ""; try { ultimo = localStorage.getItem("custodias-quem") || ""; } catch (e) {}
@@ -926,6 +932,7 @@ $("form").addEventListener("submit", async (ev) => {
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
     resultado, pagamento: resultado === "alvara" ? pagamento : "",
+    observacao: $("f-obs").value.trim(),
     recado: $("f-recado").value.trim(), linkAudiencia: linkLimpo, fechadoPor: fechou,
     // Counts in the ranking by the day it was registered (kept as-is when editing).
     dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
@@ -982,6 +989,7 @@ async function abrirDetalhe(id) {
   add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
   box.appendChild(kv);
 
+  if (c.observacao) { box.appendChild(el("span", "label", "Observação")); box.appendChild(el("div", "recado-full", c.observacao)); }
   if (c.recado) { box.appendChild(el("span", "label", "Recado do familiar")); box.appendChild(el("div", "recado-full", c.recado)); }
 
   box.appendChild(el("span", "label", "Arquivos"));
