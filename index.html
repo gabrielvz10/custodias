@@ -130,6 +130,14 @@ textarea { resize: vertical; min-height: 84px; }
 @media (max-width: 820px) { .rank-grid { grid-template-columns: minmax(0, 1fr); } }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 820px) { .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats .stat:first-child { grid-column: 1 / -1; } }
+.stats .stat { background: var(--bg); border: 0; }
+.stats .stat .v { font-size: 1.6rem; }
+.stats .stat .s { font-size: 0.8rem; color: var(--muted); }
+.stat.ok .v { color: var(--ok); }
+.stat.bad .v { color: var(--bad); }
+.stat.warn .v { color: var(--warn); }
 .rank-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .pos { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-family: var(--f-display); font-weight: 700; background: var(--bg); color: var(--muted); }
 .pos.p1 { background: var(--gold-soft); color: var(--gold); }
@@ -267,7 +275,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" id="tab-custodias" aria-selected="true" type="button">Custódias</button>
-    <button class="tab" role="tab" id="tab-ranking" aria-selected="false" type="button">Ranking do mês</button>
+    <button class="tab" role="tab" id="tab-ranking" aria-selected="false" type="button">Estatísticas</button>
   </nav>
 
   <div class="status" id="status">Carregando…</div>
@@ -292,6 +300,10 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
   </section>
 
   <section id="view-ranking" hidden>
+    <div class="panel" style="margin-bottom:16px">
+      <div class="panel-head"><h2 id="stats-title">Números do mês</h2><span class="label">Zera todo mês</span></div>
+      <div class="stats" id="stats"></div>
+    </div>
     <div class="rank-grid">
       <div class="panel">
         <div class="panel-head"><h2 id="rank-title">Ranking do mês</h2><span class="label">Zera todo mês</span></div>
@@ -347,7 +359,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <button type="button" data-v="presa" aria-pressed="false">Ficou presa</button>
       </div>
     </div>
-    <div class="field">
+    <div class="field" id="campo-pagamento" hidden>
       <span class="flabel">Pagamento</span>
       <div class="seg" id="seg-pagamento">
         <button type="button" data-v="pendente" aria-pressed="true">Ainda não foi realizado</button>
@@ -497,13 +509,16 @@ const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
 const podeAlterar = (c) => !!usuario && (souResponsavel() || mesmoEmail(c.criadoPor, usuario.email));
 
-const pagou = (c) => c.pagamento === "pago";
+// Payment only exists once the person got the alvará.
+const comAlvara = (c) => c.resultado === "alvara";
+const pagou = (c) => comAlvara(c) && c.pagamento === "pago";
+const pendente = (c) => comAlvara(c) && c.pagamento !== "pago";
 function pillResultado(c) {
   if (c.resultado === "alvara") return el("span", "pill ok", "Recebeu alvará");
   if (c.resultado === "presa") return el("span", "pill bad", "Ficou presa");
   return null;
 }
-const pillPagamento = (c) => pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
+const pillPagamento = (c) => !comAlvara(c) ? null : pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
 const textoResultado = (c) => c.resultado === "alvara" ? "Recebeu alvará" : c.resultado === "presa" ? "Ficou presa" : "Aguardando";
 
 // Audiência status: "hoje", "amanha", "futura", "passada", "semdata"
@@ -536,7 +551,7 @@ function resumoWhats(c) {
   if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
   if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
   if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
-  l.push("*Pagamento:* " + (pagou(c) ? "realizado" : "ainda não realizado"));
+  if (comAlvara(c)) l.push("*Pagamento:* " + (pagou(c) ? "realizado" : "ainda não realizado"));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
   l.push("*Audiência:* " + textoAud(c));
@@ -570,7 +585,7 @@ function renderLista() {
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
-    if (f === "pendente" && pagou(c)) return false;
+    if (f === "pendente" && !pendente(c)) return false;
     if (f === "pago" && !pagou(c)) return false;
     if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
     if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
@@ -592,8 +607,8 @@ function renderLista() {
     card.appendChild(top);
     const tags = el("div", "tags");
     const pr = pillResultado(c); if (pr) tags.appendChild(pr);
-    tags.appendChild(pillPagamento(c));
-    card.appendChild(tags);
+    const pp = pillPagamento(c); if (pp) tags.appendChild(pp);
+    if (tags.childElementCount) card.appendChild(tags);
     const kv = el("dl", "kv");
     const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
     add("Processo", c.numeroProcesso);
@@ -616,7 +631,7 @@ function renderLista() {
   const n = (s) => custodias.filter((c) => situacao(c) === s).length;
   const doMes = custodias.filter((c) => mesDe(c) === hoje().slice(0, 7)).length;
   const strip = $("strip"); strip.replaceChildren();
-  const pend = custodias.filter((c) => !pagou(c)).length;
+  const pend = custodias.filter(pendente).length;
   [["Audiências hoje", n("hoje"), n("hoje") > 0], ["Sem data marcada", n("semdata"), false], ["Pagamento pendente", pend, pend > 0], ["Fechadas no mês", doMes, false]].forEach(([l, v, hot]) => {
     const s = el("div", "stat" + (hot ? " hot" : "")); s.append(el("span", "label", l), el("span", "v", String(v))); strip.appendChild(s);
   });
@@ -636,6 +651,29 @@ function vencedores(lista) { const top = lista[0] ? lista[0].n : 0; return top >
 
 function renderRanking() {
   const atual = hoje().slice(0, 7);
+  // Month numbers
+  const nomeAtual = MESES[Number(atual.slice(5)) - 1];
+  $("stats-title").textContent = "Números de " + nomeAtual;
+  const doMes = custodias.filter((c) => mesDe(c) === atual);
+  const alv = doMes.filter(comAlvara).length;
+  const presos = doMes.filter((c) => c.resultado === "presa").length;
+  const aguard = doMes.length - alv - presos;
+  const pagos = doMes.filter(pagou).length;
+  const pend = doMes.filter(pendente).length;
+  const st = $("stats"); st.replaceChildren();
+  [
+    ["Audiências no mês", doMes.length, aguard ? aguard + " aguardando resultado" : "todas com resultado", ""],
+    ["Receberam alvará", alv, "", "ok"],
+    ["Ficaram presos", presos, "", "bad"],
+    ["Pagaram", pagos, alv ? "de " + alv + " com alvará" : "", "ok"],
+    ["Pagamentos pendentes", pend, "", pend ? "warn" : ""],
+  ].forEach(([l, v, sub, cls]) => {
+    const d = el("div", "stat" + (cls ? " " + cls : ""));
+    d.append(el("span", "label", l), el("span", "v", String(v)));
+    if (sub) d.appendChild(el("span", "s", sub));
+    st.appendChild(d);
+  });
+
   $("rank-title").textContent = "Ranking de " + MESES[Number(atual.slice(5)) - 1];
   const cur = comPosicoes(contar(atual));
   const max = Math.max(1, ...cur.map((r) => r.n));
@@ -808,7 +846,7 @@ function setMarcada(v) {
 }
 $("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setMarcada(b.dataset.v === "sim")));
 function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
-function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); }
+function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); $("campo-pagamento").hidden = v !== "alvara"; }
 function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); }
 $("seg-resultado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setResultado(b.dataset.v)));
 $("seg-pagamento").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPagamento(b.dataset.v)));
@@ -887,7 +925,7 @@ $("form").addEventListener("submit", async (ev) => {
     autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
-    resultado, pagamento,
+    resultado, pagamento: resultado === "alvara" ? pagamento : "",
     recado: $("f-recado").value.trim(), linkAudiencia: linkLimpo, fechadoPor: fechou,
     // Counts in the ranking by the day it was registered (kept as-is when editing).
     dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
@@ -931,7 +969,8 @@ async function abrirDetalhe(id) {
   const kv = el("dl", "kv");
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
   add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
-  add("Resultado", textoResultado(c)); add("Pagamento", pagou(c) ? "Já foi realizado" : "Ainda não foi realizado");
+  add("Resultado", textoResultado(c));
+  if (comAlvara(c)) add("Pagamento", pagou(c) ? "Já foi realizado" : "Ainda não foi realizado");
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
     kv.appendChild(el("dt", null, "Link"));
