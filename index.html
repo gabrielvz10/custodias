@@ -392,7 +392,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 
     <div class="field">
       <span class="flabel">Arquivos</span>
-      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios, vídeos ou arquivos<br><span class="hint">Ou arraste para cá. Até 10 MB cada.</span></div>
+      <div class="drop" id="drop" tabindex="0" role="button">Toque para escolher fotos, áudios, vídeos ou arquivos<br><span class="hint">Ou arraste para cá. Até 15 MB cada.</span></div>
       <input type="file" id="f-files" multiple hidden>
       <div class="files" id="form-files"></div>
     </div>
@@ -451,7 +451,7 @@ const EQUIPE = ["Gabriel", "Eduardo", "Lucas"];
 // People in charge: can edit and delete every custody. Everyone else only their own.
 const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com", "lucastiktokad@gmail.com"];
 const CORES = ["#0f5c58", "#c0601a", "#5b4bb7"];
-const MAX_BYTES = 10 * 1024 * 1024;
+const MAX_BYTES = 15 * 1024 * 1024;
 const CHUNK = 700000; // base64 chars per Firestore document (limit is ~1 MB)
 
 const fbApp = initializeApp(firebaseConfig);
@@ -861,7 +861,7 @@ function renderArquivosForm() {
 }
 async function adicionarArquivos(lista) {
   for (const file of lista) {
-    if (file.size > MAX_BYTES) { toast(file.name + " tem " + (file.size / 1048576).toFixed(1).replace(".", ",") + " MB. O limite é 10 MB, então não foi adicionado."); continue; }
+    if (file.size > MAX_BYTES) { toast(file.name + " tem " + (file.size / 1048576).toFixed(1).replace(".", ",") + " MB. O limite é 15 MB, então não foi adicionado."); continue; }
     const item = { file, preview: "" };
     if (file.type.startsWith("image/")) { try { item.preview = URL.createObjectURL(file); } catch (e) {} }
     novos.push(item);
