@@ -179,6 +179,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 
 .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .detail-head h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.link { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .aviso { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
 .recado-full { background: var(--bg); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .viewer { position: fixed; inset: 0; background: rgba(5, 10, 9, 0.92); z-index: 50; display: flex; flex-direction: column; padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(12px + env(safe-area-inset-bottom, 0px)); gap: 10px; }
@@ -342,6 +343,7 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
     </datalist>
 
     <div class="field"><label for="f-recado">Recado do familiar</label><textarea id="f-recado" placeholder="O que a família pediu para passar ao advogado"></textarea></div>
+    <div class="field"><label for="f-link">Link da audiência</label><input id="f-link" type="url" inputmode="url" autocomplete="off" placeholder="Cole aqui o link da sala (Zoom, Teams…)"><span class="hint">Opcional.</span></div>
 
     <div class="field">
       <span class="flabel">Quem fechou a custódia</span>
@@ -395,8 +397,8 @@ const firebaseConfig = {
 
 // The team. Change names here; the colours follow the order.
 const EQUIPE = ["Gabriel", "Eduardo", "Lucas"];
-// The person in charge: can edit and delete every custody. Everyone else only their own.
-const RESPONSAVEL = "gabrielvzavatto10@gmail.com";
+// People in charge: can edit and delete every custody. Everyone else only their own.
+const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com"];
 const CORES = ["#0f5c58", "#c0601a", "#5b4bb7"];
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK = 700000; // base64 chars per Firestore document (limit is ~1 MB)
@@ -448,12 +450,12 @@ function copiar(txt, okMsg) {
   try { navigator.clipboard.writeText(txt).then(done, fallback); } catch (e) { fallback(); }
 }
 function erroGravar(e) {
-  if (e && e.code === "permission-denied") toast("Sem permissão: só quem cadastrou e o responsável podem alterar.");
+  if (e && e.code === "permission-denied") toast("Sem permissão: só quem cadastrou e os responsáveis podem alterar.");
   else toast("Não consegui salvar. Verifique a internet e tente de novo.");
 }
 
 const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-const souResponsavel = () => !!usuario && mesmoEmail(usuario.email, RESPONSAVEL);
+const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
 const podeAlterar = (c) => !!usuario && (souResponsavel() || mesmoEmail(c.criadoPor, usuario.email));
 
 // Audiência status: "hoje", "amanha", "futura", "passada", "semdata"
@@ -492,6 +494,7 @@ function resumoWhats(c) {
   if (textoContratante(c)) l.push("*Contratante:* " + textoContratante(c));
   if (c.telefone) l.push("*Telefone:* " + c.telefone);
   if (c.recado) l.push("", "*Recado do familiar:*", c.recado);
+  if (c.linkAudiencia) l.push("", "*Link da audiência:* " + c.linkAudiencia);
   if (c.fechadoPor) l.push("", "Fechado por " + c.fechadoPor);
   if (c.qtdArquivos) l.push("(" + c.qtdArquivos + (c.qtdArquivos === 1 ? " arquivo" : " arquivos") + " no sistema)");
   return l.join("\n");
@@ -771,6 +774,7 @@ async function abrirForm(c) {
   $("f-parentesco").value = c ? c.parentesco || "" : "";
   $("f-telefone").value = c ? c.telefone || "" : "";
   $("f-recado").value = c ? c.recado || "" : "";
+  $("f-link").value = c ? c.linkAudiencia || "" : "";
   let ultimo = ""; try { ultimo = localStorage.getItem("custodias-quem") || ""; } catch (e) {}
   setFechou(c ? c.fechadoPor || "" : (EQUIPE.includes(ultimo) ? ultimo : ""));
   $("form-err").hidden = true; $("form-progress").hidden = true; $("btn-save").disabled = false;
@@ -791,6 +795,9 @@ $("form").addEventListener("submit", async (ev) => {
   if (isNaN(valor)) return err("O valor não ficou certo. Escreva assim: 3.000,00");
   if (marcada && !$("f-data").value) return err("Informe o dia da audiência, ou marque \"Ainda não marcada\".");
   if (!fechou) return err("Escolha quem fechou a custódia.");
+  let linkLimpo = $("f-link").value.trim();
+  if (linkLimpo && !/^https?:\/\//i.test(linkLimpo)) linkLimpo = "https://" + linkLimpo;
+  if (linkLimpo && !/^https?:\/\/[^\s]+\.[^\s]+/i.test(linkLimpo)) return err("O link da audiência não parece certo. Copie e cole o link inteiro.");
   const antigo = editId ? custodias.find((x) => x.id === editId) : null;
   const ref = editId ? doc(fs, "custodias", editId) : doc(colCust);
   const agora = new Date().toISOString();
@@ -798,7 +805,7 @@ $("form").addEventListener("submit", async (ev) => {
     autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
-    recado: $("f-recado").value.trim(), fechadoPor: fechou,
+    recado: $("f-recado").value.trim(), linkAudiencia: linkLimpo, fechadoPor: fechou,
     // Counts in the ranking by the day it was registered (kept as-is when editing).
     dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
     criadoEm: antigo && antigo.criadoEm ? antigo.criadoEm : agora, criadoPor: antigo && antigo.criadoPor ? antigo.criadoPor : (usuario ? usuario.email : ""),
@@ -822,7 +829,7 @@ $("form").addEventListener("submit", async (ev) => {
     toast(editId ? "Custódia atualizada." : "Custódia de " + autuado + " salva.");
   } catch (e) {
     $("btn-save").disabled = false; prog.hidden = true;
-    if (e && e.code === "permission-denied") err(editId ? "Só quem cadastrou esta custódia e o responsável podem alterá-la." : "Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
+    if (e && e.code === "permission-denied") err(editId ? "Só quem cadastrou esta custódia e os responsáveis podem alterá-la." : "Seu e-mail não tem permissão. Peça ao Gabriel para liberar o seu acesso.");
     else err("Não consegui salvar tudo. Verifique a internet e tente de novo.");
   }
 });
@@ -844,6 +851,13 @@ async function abrirDetalhe(id) {
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
   add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
+  if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
+    kv.appendChild(el("dt", null, "Link"));
+    const dd = el("dd"); const a = el("a", "link", "Abrir link da audiência"); a.href = c.linkAudiencia; a.target = "_blank"; a.rel = "noopener";
+    const cp = el("button", "small", "Copiar"); cp.type = "button"; cp.style.marginLeft = "8px";
+    cp.addEventListener("click", () => copiar(c.linkAudiencia, "Link copiado."));
+    dd.append(a, cp); kv.appendChild(dd);
+  }
   add("Fechou", (c.fechadoPor || "—") + (c.dataFechamento ? " em " + fmtData(c.dataFechamento) : ""));
   box.appendChild(kv);
 
@@ -875,7 +889,7 @@ async function abrirDetalhe(id) {
   if (podeAlterar(c)) acts.append(bClose, bCopy, bEdit, bDel);
   else {
     acts.append(bClose, bCopy);
-    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e o responsável podem editar ou excluir esta custódia.");
+    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e os responsáveis (Gabriel e Dr. Rafael) podem editar ou excluir esta custódia.");
     box.appendChild(aviso);
   }
   box.appendChild(acts);
