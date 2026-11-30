@@ -84,7 +84,8 @@ header .date { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
 .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
 
 /* Summary strip */
-.strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .stat { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
 .stat .v { font-family: var(--f-num); font-size: 1.35rem; }
 .stat.hot .v { color: var(--warn); }
@@ -103,6 +104,7 @@ textarea { resize: vertical; min-height: 84px; }
 .card:hover { border-color: var(--accent); }
 .card-top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
 .card-name { font-family: var(--f-display); font-weight: 600; font-size: 1.02rem; overflow-wrap: anywhere; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .card-valor { font-size: 0.95rem; color: var(--accent); font-weight: 500; }
 .card-crime { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
 .kv { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 0.9rem; }
@@ -179,6 +181,12 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 
 .detail-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .detail-head h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+/* Confirmation: small centred box, also on phones */
+dialog.confirm-dlg { width: min(420px, calc(100vw - 32px)); height: fit-content; max-height: calc(100% - 32px); margin: auto; border: 1px solid var(--line); border-radius: 16px; }
+.confirm-box { min-height: 0 !important; padding: 20px !important; gap: 10px; }
+.confirm-box p { margin: 0; overflow-wrap: anywhere; }
+.confirm-box .actions button { flex: 1 1 0; padding: 12px 8px; }
+button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 .link { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .aviso { background: var(--accent-soft); color: var(--accent); border-radius: 10px; padding: 10px 12px; font-size: 0.85rem; }
 .recado-full { background: var(--bg); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -273,6 +281,10 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
         <option value="hoje">Audiência hoje</option>
         <option value="semdata">Ainda não marcadas</option>
         <option value="passadas">Já realizadas</option>
+        <option value="pendente">Pagamento pendente</option>
+        <option value="pago">Pagamento realizado</option>
+        <option value="alvara">Recebeu alvará</option>
+        <option value="presa">Ficou presa</option>
         <option value="todas">Todas</option>
       </select>
     </div>
@@ -327,6 +339,22 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
       </div>
     </fieldset>
 
+    <div class="field">
+      <span class="flabel">Resultado da audiência</span>
+      <div class="seg" id="seg-resultado">
+        <button type="button" data-v="" aria-pressed="true">Aguardando</button>
+        <button type="button" data-v="alvara" aria-pressed="false">Recebeu alvará</button>
+        <button type="button" data-v="presa" aria-pressed="false">Ficou presa</button>
+      </div>
+    </div>
+    <div class="field">
+      <span class="flabel">Pagamento</span>
+      <div class="seg" id="seg-pagamento">
+        <button type="button" data-v="pendente" aria-pressed="true">Ainda não foi realizado</button>
+        <button type="button" data-v="pago" aria-pressed="false">Já foi realizado</button>
+      </div>
+    </div>
+
     <fieldset>
       <legend>Contratante</legend>
       <div class="grid2">
@@ -379,6 +407,17 @@ legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
   <div class="viewer-img"><img id="viewer-img" alt=""><div id="viewer-audio" class="viewer-audio" hidden><span id="viewer-audio-name"></span><audio id="viewer-player" controls preload="auto"></audio><span id="viewer-audio-hint" class="viewer-hint" hidden>Este celular não toca esse formato aqui. Toque em Baixar para ouvir.</span></div></div>
 </div>
 
+<dialog id="dlg-confirm" class="confirm-dlg">
+  <div class="sheet confirm-box">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-text" class="muted"></p>
+    <div class="actions">
+      <button type="button" id="confirm-no">Cancelar</button>
+      <button type="button" class="primary" id="confirm-yes">Confirmar</button>
+    </div>
+  </div>
+</dialog>
+
 <div class="toast" id="toast" hidden></div>
 
 <script type="module">
@@ -398,7 +437,7 @@ const firebaseConfig = {
 // The team. Change names here; the colours follow the order.
 const EQUIPE = ["Gabriel", "Eduardo", "Lucas"];
 // People in charge: can edit and delete every custody. Everyone else only their own.
-const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com"];
+const RESPONSAVEIS = ["gabrielvzavatto10@gmail.com", "rafael.grubert.souza@gmail.com", "lucastiktokad@gmail.com"];
 const CORES = ["#0f5c58", "#c0601a", "#5b4bb7"];
 const MAX_BYTES = 10 * 1024 * 1024;
 const CHUNK = 700000; // base64 chars per Firestore document (limit is ~1 MB)
@@ -458,6 +497,15 @@ const mesmoEmail = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
 const souResponsavel = () => !!usuario && RESPONSAVEIS.some((r) => mesmoEmail(usuario.email, r));
 const podeAlterar = (c) => !!usuario && (souResponsavel() || mesmoEmail(c.criadoPor, usuario.email));
 
+const pagou = (c) => c.pagamento === "pago";
+function pillResultado(c) {
+  if (c.resultado === "alvara") return el("span", "pill ok", "Recebeu alvará");
+  if (c.resultado === "presa") return el("span", "pill bad", "Ficou presa");
+  return null;
+}
+const pillPagamento = (c) => pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
+const textoResultado = (c) => c.resultado === "alvara" ? "Recebeu alvará" : c.resultado === "presa" ? "Ficou presa" : "Aguardando";
+
 // Audiência status: "hoje", "amanha", "futura", "passada", "semdata"
 function situacao(c) {
   if (!c.audienciaMarcada || !c.dataAudiencia) return "semdata";
@@ -488,9 +536,11 @@ function resumoWhats(c) {
   if (c.estado) l.push("*Estado:* " + nomeUF(c.estado));
   if (c.numeroProcesso) l.push("*Processo:* " + c.numeroProcesso);
   if (Number(c.valor) > 0) l.push("*Valor:* " + dinheiro(c.valor));
+  l.push("*Pagamento:* " + (pagou(c) ? "realizado" : "ainda não realizado"));
   if (c.crime) l.push("*Crime:* " + c.crime);
   if (c.forum) l.push("*Fórum:* " + c.forum);
   l.push("*Audiência:* " + textoAud(c));
+  if (c.resultado) l.push("*Resultado:* " + textoResultado(c));
   if (textoContratante(c)) l.push("*Contratante:* " + textoContratante(c));
   if (c.telefone) l.push("*Telefone:* " + c.telefone);
   if (c.recado) l.push("", "*Recado do familiar:*", c.recado);
@@ -520,6 +570,9 @@ function renderLista() {
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
+    if (f === "pendente" && pagou(c)) return false;
+    if (f === "pago" && !pagou(c)) return false;
+    if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
     if (q && ![c.autuado, c.crime, c.forum, c.contratanteNome, c.telefone, c.estado, UFS[c.estado], c.numeroProcesso].join(" ").toLowerCase().includes(q)) return false;
     return true;
   }).sort(ordenar);
@@ -537,6 +590,10 @@ function renderLista() {
     t.appendChild(el("div", "card-crime", c.crime || "Crime não informado"));
     top.append(t, pillAud(c));
     card.appendChild(top);
+    const tags = el("div", "tags");
+    const pr = pillResultado(c); if (pr) tags.appendChild(pr);
+    tags.appendChild(pillPagamento(c));
+    card.appendChild(tags);
     const kv = el("dl", "kv");
     const add = (k, v) => { if (!v) return; kv.append(el("dt", null, k), el("dd", null, v)); };
     add("Processo", c.numeroProcesso);
@@ -559,7 +616,8 @@ function renderLista() {
   const n = (s) => custodias.filter((c) => situacao(c) === s).length;
   const doMes = custodias.filter((c) => mesDe(c) === hoje().slice(0, 7)).length;
   const strip = $("strip"); strip.replaceChildren();
-  [["Audiências hoje", n("hoje"), n("hoje") > 0], ["Sem data marcada", n("semdata"), false], ["Fechadas no mês", doMes, false]].forEach(([l, v, hot]) => {
+  const pend = custodias.filter((c) => !pagou(c)).length;
+  [["Audiências hoje", n("hoje"), n("hoje") > 0], ["Sem data marcada", n("semdata"), false], ["Pagamento pendente", pend, pend > 0], ["Fechadas no mês", doMes, false]].forEach(([l, v, hot]) => {
     const s = el("div", "stat" + (hot ? " hot" : "")); s.append(el("span", "label", l), el("span", "v", String(v))); strip.appendChild(s);
   });
 }
@@ -650,6 +708,20 @@ $("tab-ranking").addEventListener("click", () => aba("ranking"));
 $("search").addEventListener("input", renderLista);
 $("filter").addEventListener("change", renderLista);
 
+// ---------- confirmation ----------
+function confirmar(titulo, texto, botao, perigo) {
+  return new Promise((resolve) => {
+    const d = $("dlg-confirm");
+    $("confirm-title").textContent = titulo; $("confirm-text").textContent = texto;
+    const yes = $("confirm-yes"), no = $("confirm-no");
+    yes.textContent = botao; yes.classList.toggle("perigo", !!perigo);
+    const fim = (v) => { yes.onclick = no.onclick = null; d.onclose = null; if (d.open) d.close(); resolve(v); };
+    yes.onclick = () => fim(true); no.onclick = () => fim(false); d.onclose = () => fim(false);
+    try { d.showModal(); } catch (e) { d.setAttribute("open", ""); }
+    no.focus();
+  });
+}
+
 // ---------- files ----------
 const lerDataURL = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
 function carregarImagem(file) {
@@ -721,7 +793,7 @@ function tileArquivo({ nome, thumb, onClick, onRemove, audio }) {
 }
 
 // ---------- form ----------
-let editId = null, novos = [], existentes = [], remover = new Set(), fechou = "", marcada = false;
+let editId = null, novos = [], existentes = [], remover = new Set(), fechou = "", marcada = false, resultado = "", pagamento = "pendente";
 const dlgForm = $("dlg-form");
 
 EQUIPE.forEach((p) => {
@@ -735,10 +807,18 @@ function setMarcada(v) {
   $("seg-marcada").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "sim") === v)));
 }
 $("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setMarcada(b.dataset.v === "sim")));
+function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
+function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); }
+function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); }
+$("seg-resultado").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setResultado(b.dataset.v)));
+$("seg-pagamento").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setPagamento(b.dataset.v)));
 
 function renderArquivosForm() {
   const box = $("form-files"); box.replaceChildren();
-  existentes.filter((a) => !remover.has(a.id)).forEach((a) => box.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onRemove: () => { remover.add(a.id); renderArquivosForm(); } })));
+  existentes.filter((a) => !remover.has(a.id)).forEach((a) => box.appendChild(tileArquivo({ nome: a.nome, thumb: a.thumb, audio: ehAudio(a), onRemove: async () => {
+    if (!(await confirmar("Remover este arquivo?", a.nome + " será apagado quando você salvar a custódia.", "Sim, remover", true))) return;
+    remover.add(a.id); renderArquivosForm();
+  } })));
   novos.forEach((n, i) => box.appendChild(tileArquivo({ nome: n.file.name, thumb: n.preview, audio: ehAudio({ nome: n.file.name, tipo: n.file.type }), onRemove: () => { novos.splice(i, 1); renderArquivosForm(); } })));
 }
 async function adicionarArquivos(lista) {
@@ -768,6 +848,8 @@ async function abrirForm(c) {
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
   setMarcada(c ? !!c.audienciaMarcada : false);
+  setResultado(c ? c.resultado || "" : "");
+  setPagamento(c && c.pagamento === "pago" ? "pago" : "pendente");
   $("f-data").value = c ? c.dataAudiencia || "" : "";
   $("f-hora").value = c ? c.horaAudiencia || "" : "";
   $("f-contratante").value = c ? c.contratanteNome || "" : "";
@@ -805,6 +887,7 @@ $("form").addEventListener("submit", async (ev) => {
     autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
+    resultado, pagamento,
     recado: $("f-recado").value.trim(), linkAudiencia: linkLimpo, fechadoPor: fechou,
     // Counts in the ranking by the day it was registered (kept as-is when editing).
     dataFechamento: antigo && antigo.dataFechamento ? antigo.dataFechamento : hoje(),
@@ -836,10 +919,8 @@ $("form").addEventListener("submit", async (ev) => {
 
 // ---------- detail ----------
 const dlgDet = $("dlg-detail");
-let confirmarExclusao = false;
 async function abrirDetalhe(id) {
   const c = custodias.find((x) => x.id === id); if (!c) return;
-  confirmarExclusao = false;
   const box = $("detail"); box.replaceChildren();
   const head = el("div", "detail-head");
   const t = el("div"); t.style.minWidth = "0";
@@ -850,6 +931,7 @@ async function abrirDetalhe(id) {
   const kv = el("dl", "kv");
   const add = (k, v) => { kv.append(el("dt", null, k), el("dd", null, v || "—")); };
   add("Estado", nomeUF(c.estado)); add("Nº do processo", c.numeroProcesso); add("Valor", Number(c.valor) > 0 ? dinheiro(c.valor) : ""); add("Crime", c.crime); add("Fórum", c.forum); add("Audiência", textoAud(c));
+  add("Resultado", textoResultado(c)); add("Pagamento", pagou(c) ? "Já foi realizado" : "Ainda não foi realizado");
   add("Contratante", textoContratante(c)); add("Telefone", c.telefone);
   if (c.linkAudiencia && /^https?:\/\//i.test(c.linkAudiencia)) {
     kv.appendChild(el("dt", null, "Link"));
@@ -874,10 +956,13 @@ async function abrirDetalhe(id) {
   const acts = el("div", "actions sticky");
   const bClose = el("button", null, "Fechar"); bClose.type = "button"; bClose.addEventListener("click", () => dlgDet.close());
   const bCopy = el("button", null, "Copiar para WhatsApp"); bCopy.type = "button"; bCopy.addEventListener("click", () => copiar(resumoWhats(c), "Resumo copiado. Cole no grupo do WhatsApp."));
-  const bEdit = el("button", null, "Editar"); bEdit.type = "button"; bEdit.addEventListener("click", () => { dlgDet.close(); abrirForm(c); });
+  const bEdit = el("button", null, "Editar"); bEdit.type = "button"; bEdit.addEventListener("click", async () => {
+    if (!(await confirmar("Editar esta custódia?", "Você vai alterar a custódia de " + c.autuado + ". Tem certeza?", "Sim, editar"))) return;
+    dlgDet.close(); abrirForm(c);
+  });
   const bDel = el("button", "danger", "Excluir"); bDel.type = "button";
   bDel.addEventListener("click", async () => {
-    if (!confirmarExclusao) { confirmarExclusao = true; bDel.textContent = "Confirmar exclusão"; bDel.classList.add("confirm"); setTimeout(() => { confirmarExclusao = false; bDel.textContent = "Excluir"; bDel.classList.remove("confirm"); }, 5000); return; }
+    if (!(await confirmar("Excluir esta custódia?", "A custódia de " + c.autuado + " e todos os arquivos dela serão apagados. Isso não pode ser desfeito.", "Sim, excluir", true))) return;
     bDel.disabled = true; bDel.textContent = "Excluindo…";
     try {
       const arqs = await listarArquivos(c.id);
@@ -889,7 +974,7 @@ async function abrirDetalhe(id) {
   if (podeAlterar(c)) acts.append(bClose, bCopy, bEdit, bDel);
   else {
     acts.append(bClose, bCopy);
-    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e os responsáveis (Gabriel e Dr. Rafael) podem editar ou excluir esta custódia.");
+    const aviso = el("div", "aviso", "Só quem cadastrou (" + (c.criadoPor || "outra pessoa") + ") e os responsáveis (Gabriel, Dr. Rafael e Lucas) podem editar ou excluir esta custódia.");
     box.appendChild(aviso);
   }
   box.appendChild(acts);
