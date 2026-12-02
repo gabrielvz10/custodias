@@ -169,6 +169,7 @@ fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12p
 legend { font-size: 0.85rem; font-weight: 600; padding: 0 4px; }
 .seg { display: flex; gap: 6px; flex-wrap: wrap; }
 .seg button { flex: 1 1 0; padding: 10px 8px; font-weight: 600; }
+.seg3 button { padding: 10px 4px; font-size: 0.88rem; line-height: 1.25; }
 .seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 .form-err { color: var(--bad); font-size: 0.88rem; }
 .actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
@@ -290,10 +291,11 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
         <option value="semdata">Ainda não marcadas</option>
         <option value="passadas">Já realizadas</option>
         <option value="naorealizadas">Ainda não realizadas</option>
+        <option value="manif">Saiu por manifestação</option>
         <option value="pendente">Pagamento pendente</option>
         <option value="pago">Pagamento realizado</option>
         <option value="alvara">Recebeu alvará</option>
-        <option value="presa">Ficou presa</option>
+        <option value="presa">Ficou preso</option>
         <option value="todas">Todas</option>
       </select>
     </div>
@@ -342,9 +344,10 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
 
     <fieldset>
       <legend>Audiência</legend>
-      <div class="seg" id="seg-marcada">
+      <div class="seg seg3" id="seg-marcada">
         <button type="button" data-v="sim" aria-pressed="false">Já marcada</button>
         <button type="button" data-v="nao" aria-pressed="true">Ainda não marcada</button>
+        <button type="button" data-v="manif" aria-pressed="false">Saiu por manifestação</button>
       </div>
       <div class="grid2" id="aud-campos" hidden>
         <div class="field"><label for="f-data">Dia</label><input id="f-data" type="date"></div>
@@ -357,7 +360,7 @@ button.primary.perigo { background: var(--bad); border-color: var(--bad); }
       <div class="seg" id="seg-resultado">
         <button type="button" data-v="" aria-pressed="true">Aguardando</button>
         <button type="button" data-v="alvara" aria-pressed="false">Recebeu alvará</button>
-        <button type="button" data-v="presa" aria-pressed="false">Ficou presa</button>
+        <button type="button" data-v="presa" aria-pressed="false">Ficou preso</button>
       </div>
     </div>
     <div class="field" id="campo-pagamento" hidden>
@@ -517,14 +520,15 @@ const pagou = (c) => comAlvara(c) && c.pagamento === "pago";
 const pendente = (c) => comAlvara(c) && c.pagamento !== "pago";
 function pillResultado(c) {
   if (c.resultado === "alvara") return el("span", "pill ok", "Recebeu alvará");
-  if (c.resultado === "presa") return el("span", "pill bad", "Ficou presa");
+  if (c.resultado === "presa") return el("span", "pill bad", "Ficou preso");
   return null;
 }
 const pillPagamento = (c) => !comAlvara(c) ? null : pagou(c) ? el("span", "pill ok", "Pago") : el("span", "pill warn", "Pagamento pendente");
-const textoResultado = (c) => c.resultado === "alvara" ? "Recebeu alvará" : c.resultado === "presa" ? "Ficou presa" : "Aguardando";
+const textoResultado = (c) => c.resultado === "alvara" ? "Recebeu alvará" : c.resultado === "presa" ? "Ficou preso" : "Aguardando";
 
-// Audiência status: "hoje", "amanha", "futura", "passada", "semdata"
+// Audiência status: "hoje", "amanha", "futura", "passada", "semdata", "manif"
 function situacao(c) {
+  if (c.saiuManifestacao) return "manif";
   if (!c.audienciaMarcada || !c.dataAudiencia) return "semdata";
   const h = hoje();
   if (c.dataAudiencia === h) return "hoje";
@@ -534,6 +538,7 @@ function situacao(c) {
 function pillAud(c) {
   const s = situacao(c);
   const hora = c.horaAudiencia ? " às " + c.horaAudiencia : "";
+  if (s === "manif") return el("span", "pill ok", "Saiu por manifestação");
   if (s === "semdata") return el("span", "pill info", "Ainda não marcada");
   if (s === "hoje") return el("span", "pill warn", "Hoje" + hora);
   if (s === "amanha") return el("span", "pill warn", "Amanhã" + hora);
@@ -541,6 +546,7 @@ function pillAud(c) {
   return el("span", "pill mute", "Realizada em " + fmtData(c.dataAudiencia));
 }
 function textoAud(c) {
+  if (c.saiuManifestacao) return "Saiu por manifestação";
   if (!c.audienciaMarcada || !c.dataAudiencia) return "Ainda não marcada";
   return fmtData(c.dataAudiencia) + (c.horaAudiencia ? " às " + c.horaAudiencia : "");
 }
@@ -570,11 +576,11 @@ function resumoWhats(c) {
 
 // ---------- render: custody list ----------
 function ordenar(a, b) {
-  const rank = { hoje: 0, amanha: 1, futura: 2, semdata: 3, passada: 4 };
+  const rank = { hoje: 0, amanha: 1, futura: 2, semdata: 3, passada: 4, manif: 4 };
   const ra = rank[situacao(a)], rb = rank[situacao(b)];
   if (ra !== rb) return ra - rb;
   const ka = (a.dataAudiencia || "") + (a.horaAudiencia || ""), kb = (b.dataAudiencia || "") + (b.horaAudiencia || "");
-  if (ra === 4) return kb.localeCompare(ka);
+  if (ra === 4) return ((b.dataAudiencia || b.criadoEm || "")).localeCompare(a.dataAudiencia || a.criadoEm || "");
   if (ra === 3) return (b.criadoEm || "").localeCompare(a.criadoEm || "");
   return ka.localeCompare(kb);
 }
@@ -584,12 +590,13 @@ function renderLista() {
   const f = $("filter").value;
   const lista = custodias.filter((c) => {
     const s = situacao(c);
-    if (f === "ativas" && s === "passada") return false;
+    if (f === "ativas" && (s === "passada" || s === "manif")) return false;
     if (f === "hoje" && s !== "hoje") return false;
     if (f === "semdata" && s !== "semdata") return false;
     if (f === "passadas" && s !== "passada") return false;
+    if (f === "manif" && s !== "manif") return false;
     // Not happened yet: date today or later (or no date) and no result filled in.
-    if (f === "naorealizadas" && (s === "passada" || c.resultado)) return false;
+    if (f === "naorealizadas" && (s === "passada" || s === "manif" || c.resultado)) return false;
     if (f === "pendente" && !pendente(c)) return false;
     if (f === "pago" && !pagou(c)) return false;
     if ((f === "alvara" || f === "presa") && c.resultado !== f) return false;
@@ -845,11 +852,14 @@ EQUIPE.forEach((p) => {
   $("seg-fechou").appendChild(b);
 });
 function setFechou(p) { fechou = p; $("seg-fechou").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === p))); }
-function setMarcada(v) {
-  marcada = v; $("aud-campos").hidden = !v;
-  $("seg-marcada").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.v === "sim") === v)));
+// Hearing: "sim" (scheduled), "nao" (not yet) or "manif" (released by manifestação, no hearing).
+let audiencia = "nao";
+function setAudiencia(v) {
+  audiencia = v; marcada = v === "sim"; $("aud-campos").hidden = !marcada;
+  $("seg-marcada").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
 }
-$("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setMarcada(b.dataset.v === "sim")));
+const setMarcada = (v) => setAudiencia(v ? "sim" : "nao");
+$("seg-marcada").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => setAudiencia(b.dataset.v)));
 function setGrupo(id, v) { $(id).querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
 function setResultado(v) { resultado = v; setGrupo("seg-resultado", v); $("campo-pagamento").hidden = v !== "alvara"; }
 function setPagamento(v) { pagamento = v; setGrupo("seg-pagamento", v); }
@@ -890,7 +900,7 @@ async function abrirForm(c) {
   $("f-valor").value = c ? valorInput(c.valor) : "";
   $("f-crime").value = c ? c.crime || "" : "";
   $("f-forum").value = c ? c.forum || "" : "";
-  setMarcada(c ? !!c.audienciaMarcada : false);
+  setAudiencia(c && c.saiuManifestacao ? "manif" : c && c.audienciaMarcada ? "sim" : "nao");
   setResultado(c ? c.resultado || "" : "");
   setPagamento(c && c.pagamento === "pago" ? "pago" : "pendente");
   $("f-data").value = c ? c.dataAudiencia || "" : "";
@@ -929,6 +939,7 @@ $("form").addEventListener("submit", async (ev) => {
   const agora = new Date().toISOString();
   const body = {
     autuado, estado: $("f-estado").value, numeroProcesso: $("f-processo").value.trim(), valor, crime: $("f-crime").value.trim(), forum: $("f-forum").value.trim(),
+    saiuManifestacao: audiencia === "manif",
     audienciaMarcada: marcada, dataAudiencia: marcada ? $("f-data").value : "", horaAudiencia: marcada ? $("f-hora").value : "",
     contratanteNome: $("f-contratante").value.trim(), parentesco: $("f-parentesco").value.trim(), telefone: $("f-telefone").value.trim(),
     resultado, pagamento: resultado === "alvara" ? pagamento : "",
